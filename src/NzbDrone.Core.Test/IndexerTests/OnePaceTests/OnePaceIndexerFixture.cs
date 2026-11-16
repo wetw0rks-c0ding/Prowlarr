@@ -16,7 +16,7 @@ namespace NzbDrone.Core.Test.IndexerTests.OnePaceTests
     {
         private const string SampleTable = @"{
   ""schemaVersion"": 1,
-  ""tableVersion"": 1,
+  ""tableVersion"": 2,
   ""generatedAt"": ""2026-11-16T07:08:14Z"",
   ""source"": { ""ladyisatisRepo"": ""ladyisatis/one-pace-metadata"", ""ref"": ""v2"", ""commit"": ""10f9ff4cae297d8015e44675f25355cb247855c6"", ""statusVersion"": 0, ""statusLastUpdate"": ""2026-11-15T00:51:14+00:00"" },
   ""canonicalUrl"": ""https://piracyhub.win/onepace/onepace-arcs.v1.json"",

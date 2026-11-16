@@ -11,7 +11,8 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
     public class OnePaceParser
     {
         private static readonly XNamespace TorrentNs = "http://xmlns.ezrss.it/0.1/";
-        private static readonly Regex TitleRegex = new(@"\[One Pace\]\[(?<chapters>[^\]]+)\]\s*(?<arc>.+?)\s+(?<ep>\d+)\s*(?:\[.*?\])*\[(?<crc>[0-9A-Fa-f]{8})\]", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly Regex EpisodeTitleRegex = new(@"^\[One Pace\]\[(?<chapters>[^\]]+)\]\s*(?<arc>.+?)\s+(?<ep>\d+)(?:\s*v\d+)?(?:\s*\[.*)?$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly Regex BatchTitleRegex = new(@"\[One Pace\]\[(?<chapters>[^\]]+)\]\s*(?<arc>.+)$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         private static readonly Regex BracketCrcRegex = new(@"\[(?<crc>[0-9A-Fa-f]{8})\]", RegexOptions.Compiled);
 
         public IList<OnePaceRssItem> Parse(string xml)
@@ -66,22 +67,45 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
             var arcName = string.Empty;
             var arcEpisode = 0;
             var crc = string.Empty;
+            var isEpisode = false;
 
-            var match = TitleRegex.Match(normalizedTitle);
-            if (match.Success)
+            var crcMatch = BracketCrcRegex.Matches(normalizedTitle).Cast<Match>().LastOrDefault();
+            if (crcMatch != null)
             {
-                chapters = NormalizeChapters(match.Groups["chapters"].Value);
-                arcName = match.Groups["arc"].Value.Trim();
-                int.TryParse(match.Groups["ep"].Value, out arcEpisode);
-                crc = match.Groups["crc"].Value.ToUpperInvariant();
+                crc = crcMatch.Groups["crc"].Value.ToUpperInvariant();
+            }
+
+            var episodeMatch = EpisodeTitleRegex.Match(normalizedTitle);
+            if (episodeMatch.Success)
+            {
+                chapters = NormalizeChapters(episodeMatch.Groups["chapters"].Value);
+                arcName = episodeMatch.Groups["arc"].Value.Trim();
+                int.TryParse(episodeMatch.Groups["ep"].Value, out arcEpisode);
+
+                if (arcName.EndsWith(" Act", StringComparison.OrdinalIgnoreCase))
+                {
+                    arcName = $"{arcName} {arcEpisode}".Trim();
+                    arcEpisode = 0;
+                    isEpisode = false;
+                }
+                else
+                {
+                    isEpisode = arcEpisode > 0;
+                }
             }
             else
             {
-                chapters = ExtractChapters(normalizedTitle);
-                var crcMatch = BracketCrcRegex.Matches(normalizedTitle).Cast<Match>().LastOrDefault();
-                if (crcMatch != null)
+                var batchMatch = BatchTitleRegex.Match(normalizedTitle);
+                if (batchMatch.Success)
                 {
-                    crc = crcMatch.Groups["crc"].Value.ToUpperInvariant();
+                    chapters = NormalizeChapters(batchMatch.Groups["chapters"].Value);
+                    arcName = batchMatch.Groups["arc"].Value.Trim();
+                    arcEpisode = 0;
+                    isEpisode = false;
+                }
+                else
+                {
+                    chapters = ExtractChapters(normalizedTitle);
                 }
             }
 
@@ -113,6 +137,7 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
                 Crc = crc,
                 IsExtended = isExtended,
                 IsOutdated = isOutdated,
+                IsEpisode = isEpisode,
                 PublishDate = publishDate
             };
         }

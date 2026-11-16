@@ -35,7 +35,13 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
             {
                 try
                 {
-                    var resolved = table.Resolve(item.Chapters, item.Crc, item.ArcEpisode != 0 ? item.ArcEpisode : null, item.ArcName);
+                    if (!item.IsEpisode)
+                    {
+                        logger?.Debug("Skipping non-episode One Pace RSS item {0} - {1}", item.Guid ?? "(unknown guid)", item.Title ?? "(unknown title)");
+                        continue;
+                    }
+
+                    var resolved = table.Resolve(item.Chapters, item.Crc, item.ArcEpisode != 0 ? item.ArcEpisode : null, item.ArcName, logger);
                     if (resolved == null)
                     {
                         logger?.Warn("Skipping unresolvable One Pace RSS item {0} - {1}", item.Guid ?? "(unknown guid)", item.Title ?? "(unknown title)");

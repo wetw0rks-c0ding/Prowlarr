@@ -90,11 +90,20 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
         [JsonPropertyName("mangaChapters")]
         public string MangaChapters { get; set; }
 
+        [JsonPropertyName("datasetMangaChapters")]
+        public string DatasetMangaChapters { get; set; }
+
         [JsonPropertyName("standardCrc32")]
         public string StandardCrc32 { get; set; }
 
         [JsonPropertyName("extendedCrc32")]
         public string ExtendedCrc32 { get; set; }
+
+        [JsonPropertyName("crc32Variants")]
+        public List<string> Crc32Variants { get; set; } = new();
+
+        [JsonPropertyName("extendedCrc32Variants")]
+        public List<string> ExtendedCrc32Variants { get; set; } = new();
 
         [JsonPropertyName("extended")]
         public bool Extended { get; set; }
@@ -107,6 +116,21 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
 
         [JsonPropertyName("sourceTitle")]
         public string SourceTitle { get; set; }
+
+        [JsonPropertyName("onDisk")]
+        public bool OnDisk { get; set; }
+
+        [JsonPropertyName("batchChapters")]
+        public List<OnePaceBatchChapter> BatchChapters { get; set; } = new();
+    }
+
+    public class OnePaceBatchChapter
+    {
+        [JsonPropertyName("chapters")]
+        public string Chapters { get; set; }
+
+        [JsonPropertyName("title")]
+        public string Title { get; set; }
     }
 
     public class OnePaceResolvedEpisode
@@ -136,6 +160,7 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
         public string Crc { get; set; }
         public bool IsExtended { get; set; }
         public bool IsOutdated { get; set; }
+        public bool IsEpisode { get; set; }
         public DateTime? PublishDate { get; set; }
     }
 }

@@ -11,7 +11,7 @@ namespace NzbDrone.Core.Test.IndexerTests.OnePaceTests
     {
         private const string SampleTable = @"{
   ""schemaVersion"": 1,
-  ""tableVersion"": 1,
+  ""tableVersion"": 2,
   ""generatedAt"": ""2026-11-16T07:08:14Z"",
   ""source"": { ""ladyisatisRepo"": ""ladyisatis/one-pace-metadata"", ""ref"": ""v2"", ""commit"": ""10f9ff4cae297d8015e44675f25355cb247855c6"", ""statusVersion"": 0, ""statusLastUpdate"": ""2026-11-15T00:51:14+00:00"" },
   ""canonicalUrl"": ""https://piracyhub.win/onepace/onepace-arcs.v1.json"",
@@ -50,7 +50,7 @@ namespace NzbDrone.Core.Test.IndexerTests.OnePaceTests
 
             table.ReservedSeriesId.Should().Be("9000000");
             table.Source.Commit.Should().Be("10f9ff4cae297d8015e44675f25355cb247855c6");
-            table.TableVersion.Should().Be(1);
+            table.TableVersion.Should().Be(2);
         }
 
         [Test]
@@ -129,9 +129,7 @@ namespace NzbDrone.Core.Test.IndexerTests.OnePaceTests
 
             var result = table.Resolve(chapters: "607-608");
 
-            result.Should().NotBeNull();
-            result.LibrarySeason.Should().Be(29);
-            result.ArcEpisode.Should().Be(3);
+            result.Should().BeNull();
         }
     }
 }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using NLog;
 
 namespace NzbDrone.Core.Indexers.Definitions.OnePace
 {
@@ -46,67 +47,82 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
 
         public OnePaceResolvedEpisode Resolve(string chapters = null, string crc32 = null, int? arcEpisode = null, string arcTitle = null)
         {
+            return Resolve(chapters, crc32, arcEpisode, arcTitle, null);
+        }
+
+        public OnePaceResolvedEpisode Resolve(string chapters, string crc32, int? arcEpisode, string arcTitle, Logger logger)
+        {
             var normCrc = NormalizeCrc(crc32);
             var normChapters = NormalizeChapters(chapters);
             var normArc = NormalizeText(arcTitle);
 
-            if (string.IsNullOrEmpty(normCrc) && string.IsNullOrEmpty(normChapters))
+            var hasCrc = !string.IsNullOrEmpty(normCrc);
+            var hasArcEp = !string.IsNullOrEmpty(normArc) && arcEpisode.HasValue && arcEpisode.Value > 0;
+            var hasChapters = !string.IsNullOrEmpty(normChapters);
+
+            if (!hasCrc && !hasArcEp && !hasChapters)
             {
                 return null;
             }
 
-            IEnumerable<IndexedEpisode> candidates = _episodes;
-            var crcMatched = false;
-            var chaptersMatched = false;
+            var crcCandidates = hasCrc ? _episodes.Where(e => e.CrcMatches(normCrc)).ToList() : new List<IndexedEpisode>();
+            var arcEpCandidates = hasArcEp ? _episodes.Where(e => e.ArcMatches(normArc) && e.Episode.ArcEpisode == arcEpisode.Value).ToList() : new List<IndexedEpisode>();
+            var chapterCandidates = hasChapters ? _episodes.Where(e => e.ChaptersMatch(normChapters)).ToList() : new List<IndexedEpisode>();
 
-            if (!string.IsNullOrEmpty(normCrc))
+            List<IndexedEpisode> candidates;
+            var matchedByCrc = crcCandidates.Count > 0;
+            var matchedByArcEp = arcEpCandidates.Count > 0;
+
+            if (matchedByCrc)
             {
-                var byCrc = candidates.Where(e => e.CrcMatches(normCrc)).ToList();
-                if (byCrc.Count > 0)
-                {
-                    candidates = byCrc;
-                    crcMatched = true;
-                }
+                candidates = crcCandidates;
+            }
+            else if (matchedByArcEp)
+            {
+                candidates = arcEpCandidates;
+            }
+            else
+            {
+                return null;
             }
 
-            if (!string.IsNullOrEmpty(normArc))
+            if (matchedByArcEp && hasChapters)
             {
-                var byArc = candidates.Where(e => e.ArcMatches(normArc)).ToList();
-                if (byArc.Count > 0)
+                var byArcEpAndChapters = arcEpCandidates.Where(e => e.ChaptersMatch(normChapters)).ToList();
+                if (byArcEpAndChapters.Count > 0)
                 {
-                    candidates = byArc;
+                    candidates = matchedByCrc ? IntersectPreferLeft(candidates, byArcEpAndChapters) : byArcEpAndChapters;
+                }
+                else if (chapterCandidates.Count > 0)
+                {
+                    logger?.Debug("One Pace resolve: chapter match disagrees with arc+episode for '{0}' {1} (chapters {2}); preferring arc+episode", normArc, arcEpisode, normChapters);
+                    if (!matchedByCrc)
+                    {
+                        candidates = arcEpCandidates;
+                    }
                 }
             }
-
-            if (arcEpisode.HasValue)
-            {
-                var byEpisode = candidates.Where(e => e.Episode.ArcEpisode == arcEpisode.Value).ToList();
-                if (byEpisode.Count > 0)
-                {
-                    candidates = byEpisode;
-                }
-            }
-
-            if (!string.IsNullOrEmpty(normChapters))
+            else if (hasChapters)
             {
                 var byChapters = candidates.Where(e => e.ChaptersMatch(normChapters)).ToList();
                 if (byChapters.Count > 0)
                 {
                     candidates = byChapters;
-                    chaptersMatched = true;
                 }
             }
 
-            if (!crcMatched && !chaptersMatched)
+            if (candidates.Count == 0)
             {
                 return null;
             }
 
-            var match = candidates.FirstOrDefault();
+            var match = SelectBestCandidate(candidates, normCrc);
             if (match == null)
             {
                 return null;
             }
+
+            var resolvedCrc = match.SelectPreferredCrc(normCrc);
 
             return new OnePaceResolvedEpisode
             {
@@ -118,8 +134,35 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
                 Extended = match.Episode.Extended,
                 Outdated = match.Episode.Outdated,
                 MangaChapters = match.Episode.MangaChapters,
-                Crc32 = !string.IsNullOrEmpty(match.Episode.StandardCrc32) ? match.Episode.StandardCrc32 : match.Episode.ExtendedCrc32
+                Crc32 = resolvedCrc
             };
+        }
+
+        private static List<IndexedEpisode> IntersectPreferLeft(List<IndexedEpisode> left, List<IndexedEpisode> right)
+        {
+            var set = new HashSet<IndexedEpisode>(right);
+            var intersection = left.Where(set.Contains).ToList();
+            return intersection.Count > 0 ? intersection : left;
+        }
+
+        private static IndexedEpisode SelectBestCandidate(List<IndexedEpisode> candidates, string normCrc)
+        {
+            if (candidates.Count == 1)
+            {
+                return candidates[0];
+            }
+
+            if (!string.IsNullOrEmpty(normCrc))
+            {
+                var byExactStandard = candidates.FirstOrDefault(c => string.Equals(NormalizeCrc(c.Episode.StandardCrc32), normCrc, StringComparison.OrdinalIgnoreCase));
+                if (byExactStandard != null)
+                {
+                    return byExactStandard;
+                }
+            }
+
+            var nonExtended = candidates.FirstOrDefault(c => !c.Episode.Extended);
+            return nonExtended ?? candidates[0];
         }
 
         private static List<IndexedEpisode> BuildIndex(OnePaceTableDocument document)
@@ -191,8 +234,58 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
 
             public bool CrcMatches(string crc)
             {
-                return string.Equals(NormalizeCrc(Episode.StandardCrc32), crc, StringComparison.OrdinalIgnoreCase) ||
-                       string.Equals(NormalizeCrc(Episode.ExtendedCrc32), crc, StringComparison.OrdinalIgnoreCase);
+                if (string.IsNullOrEmpty(crc))
+                {
+                    return false;
+                }
+
+                if (string.Equals(NormalizeCrc(Episode.StandardCrc32), crc, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(NormalizeCrc(Episode.ExtendedCrc32), crc, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+
+                if (Episode.Crc32Variants != null && Episode.Crc32Variants.Any(v => string.Equals(NormalizeCrc(v), crc, StringComparison.OrdinalIgnoreCase)))
+                {
+                    return true;
+                }
+
+                if (Episode.ExtendedCrc32Variants != null && Episode.ExtendedCrc32Variants.Any(v => string.Equals(NormalizeCrc(v), crc, StringComparison.OrdinalIgnoreCase)))
+                {
+                    return true;
+                }
+
+                return false;
+            }
+
+            public string SelectPreferredCrc(string normCrc)
+            {
+                if (!string.IsNullOrEmpty(normCrc) && CrcMatches(normCrc))
+                {
+                    return normCrc;
+                }
+
+                if (!string.IsNullOrEmpty(Episode.StandardCrc32))
+                {
+                    return NormalizeCrc(Episode.StandardCrc32);
+                }
+
+                if (!string.IsNullOrEmpty(Episode.ExtendedCrc32))
+                {
+                    return NormalizeCrc(Episode.ExtendedCrc32);
+                }
+
+                if (Episode.Crc32Variants != null && Episode.Crc32Variants.Count > 0)
+                {
+                    return NormalizeCrc(Episode.Crc32Variants[0]);
+                }
+
+                if (Episode.ExtendedCrc32Variants != null && Episode.ExtendedCrc32Variants.Count > 0)
+                {
+                    return NormalizeCrc(Episode.ExtendedCrc32Variants[0]);
+                }
+
+                return null;
             }
 
             public bool ChaptersMatch(string chapters)
