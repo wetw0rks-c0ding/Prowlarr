@@ -196,6 +196,78 @@ namespace NzbDrone.Core.Test.IndexerTests.OnePaceTests
             table.TableVersion.Should().Be(2);
         }
 
+        [Test]
+        public void Resolve_CrcCollision_RefinesByArcAndEpisode()
+        {
+            const string tableJson = @"{
+  ""schemaVersion"": 1,
+  ""tableVersion"": 2,
+  ""generatedAt"": ""2026-11-16T21:49:03Z"",
+  ""source"": { ""ladyisatisRepo"": ""ladyisatis/one-pace-metadata"", ""ref"": ""v2"", ""commit"": ""10f9ff4cae297d8015e44675f25355cb247855c6"", ""statusVersion"": 0, ""statusLastUpdate"": ""2026-11-15T00:51:14+00:00"" },
+  ""canonicalUrl"": ""https://piracyhub.win/onepace/onepace-arcs.v1.json"",
+  ""latestUrl"": ""https://piracyhub.win/onepace/latest.json"",
+  ""reservedSeriesId"": ""9000000"",
+  ""seriesTitle"": ""One Pace"",
+  ""arcs"": [
+    {
+      ""part"": 30,
+      ""librarySeason"": 30,
+      ""title"": ""Arc A"",
+      ""originaltitle"": ""Arc A"",
+      ""aliases"": [""Arc A""],
+      ""synthetic"": false,
+      ""episodes"": [
+        {
+          ""arcEpisode"": 1,
+          ""librarySeason"": 30,
+          ""part"": 30,
+          ""mangaChapters"": ""100-101"",
+          ""standardCrc32"": ""ABCDEF12"",
+          ""extendedCrc32"": null,
+          ""crc32Variants"": [""ABCDEF12""],
+          ""extendedCrc32Variants"": [],
+          ""extended"": false,
+          ""outdated"": false,
+          ""onDisk"": true
+        }
+      ]
+    },
+    {
+      ""part"": 31,
+      ""librarySeason"": 31,
+      ""title"": ""Arc B"",
+      ""originaltitle"": ""Arc B"",
+      ""aliases"": [""Arc B""],
+      ""synthetic"": false,
+      ""episodes"": [
+        {
+          ""arcEpisode"": 1,
+          ""librarySeason"": 31,
+          ""part"": 31,
+          ""mangaChapters"": ""200-201"",
+          ""standardCrc32"": ""ABCDEF12"",
+          ""extendedCrc32"": null,
+          ""crc32Variants"": [""ABCDEF12""],
+          ""extendedCrc32Variants"": [],
+          ""extended"": false,
+          ""outdated"": false,
+          ""onDisk"": true
+        }
+      ]
+    }
+  ]
+}";
+
+            var table = OnePaceTable.Parse(tableJson);
+
+            var result = table.Resolve(null, "ABCDEF12", 1, "Arc B");
+
+            result.Should().NotBeNull();
+            result.LibrarySeason.Should().Be(31);
+            result.ArcTitle.Should().Be("Arc B");
+            result.ArcEpisode.Should().Be(1);
+        }
+
         private static string BuildRss(string title, string guid, string infoHash, string link)
         {
             return $@"<?xml version=""1.0"" encoding=""UTF-8""?>

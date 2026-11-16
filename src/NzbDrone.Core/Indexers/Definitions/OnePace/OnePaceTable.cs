@@ -69,6 +69,15 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
             var arcEpCandidates = hasArcEp ? _episodes.Where(e => e.ArcMatches(normArc) && e.Episode.ArcEpisode == arcEpisode.Value).ToList() : new List<IndexedEpisode>();
             var chapterCandidates = hasChapters ? _episodes.Where(e => e.ChaptersMatch(normChapters)).ToList() : new List<IndexedEpisode>();
 
+            if (crcCandidates.Count > 0 && hasArcEp)
+            {
+                var refinedCrcCandidates = crcCandidates.Where(e => e.ArcMatches(normArc) && e.Episode.ArcEpisode == arcEpisode.Value).ToList();
+                if (refinedCrcCandidates.Count > 0)
+                {
+                    crcCandidates = refinedCrcCandidates;
+                }
+            }
+
             List<IndexedEpisode> candidates;
             var matchedByCrc = crcCandidates.Count > 0;
             var matchedByArcEp = arcEpCandidates.Count > 0;
