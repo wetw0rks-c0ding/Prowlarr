@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
@@ -83,9 +84,10 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
             var magnet = (string)item.Element(TorrentNs + "magnetURI") ?? string.Empty;
             var guid = (string)item.Element("guid") ?? string.Empty;
             DateTime? publishDate = null;
-            if (DateTime.TryParse((string)item.Element("pubDate"), out var parsedDate))
+            var pubDateValue = (string)item.Element("pubDate");
+            if (DateTimeOffset.TryParse(pubDateValue, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AllowWhiteSpaces, out var parsedDate))
             {
-                publishDate = parsedDate.ToUniversalTime();
+                publishDate = parsedDate.UtcDateTime;
             }
 
             return new OnePaceRssItem
