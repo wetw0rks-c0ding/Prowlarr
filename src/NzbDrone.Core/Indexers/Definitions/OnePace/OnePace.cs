@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using NLog;
 using NzbDrone.Common.Http;
@@ -252,8 +253,11 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
                 {
                     if (int.TryParse(tv.Episode, out var epNum))
                     {
-                        var epToken = $"E{epNum:00}";
-                        filtered = filtered.Where(r => r.Title != null && r.Title.IndexOf(epToken, StringComparison.OrdinalIgnoreCase) >= 0);
+                        var epToken = tv.Season.HasValue
+                            ? $"S{tv.Season.Value:00}E{epNum:00}"
+                            : $"E{epNum:00}";
+                        var epPattern = $"(?<!\\d){Regex.Escape(epToken)}(?!\\d)";
+                        filtered = filtered.Where(r => r.Title != null && Regex.IsMatch(r.Title, epPattern, RegexOptions.IgnoreCase));
                     }
                 }
 

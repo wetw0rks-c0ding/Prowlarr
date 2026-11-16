@@ -10,6 +10,7 @@ using NzbDrone.Core.IndexerSearch;
 using NzbDrone.Core.Indexers.Definitions.OnePace;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Test.Framework;
+using NzbDrone.Test.Common;
 
 namespace NzbDrone.Core.Test.IndexerTests.OnePaceTests
 {
@@ -150,6 +151,8 @@ namespace NzbDrone.Core.Test.IndexerTests.OnePaceTests
 
             target.Logs.Should().Contain(l => l.StartsWith("Warn|", StringComparison.Ordinal),
                 "malformed or unknown/unresolvable items should be skipped with a warning");
+
+            ExceptionVerification.ExpectedWarns(2);
         }
     }
 }
