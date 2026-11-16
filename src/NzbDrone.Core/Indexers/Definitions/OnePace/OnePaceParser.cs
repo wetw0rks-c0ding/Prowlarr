@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using NLog;
 
 namespace NzbDrone.Core.Indexers.Definitions.OnePace
 {
@@ -14,6 +15,11 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
         private static readonly Regex BracketCrcRegex = new(@"\[(?<crc>[0-9A-Fa-f]{8})\]", RegexOptions.Compiled);
 
         public IList<OnePaceRssItem> Parse(string xml)
+        {
+            return Parse(xml, null);
+        }
+
+        public IList<OnePaceRssItem> Parse(string xml, Logger logger)
         {
             var result = new List<OnePaceRssItem>();
             if (string.IsNullOrWhiteSpace(xml))
@@ -34,8 +40,11 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
                         result.Add(parsed);
                     }
                 }
-                catch
+                catch (Exception ex)
                 {
+                    var guid = (string)item.Element("guid") ?? "(unknown guid)";
+                    var title = (string)item.Element("title") ?? "(unknown title)";
+                    logger?.Warn(ex, "Skipping malformed One Pace RSS item {0} - {1}", guid, title);
                 }
             }
 

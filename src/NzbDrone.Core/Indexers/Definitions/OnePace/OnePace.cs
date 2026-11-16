@@ -55,7 +55,7 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
 
         public override IParseIndexerResponse GetParser()
         {
-            var parser = new OnePaceResponseParser(Settings, _httpClient, GetCanonicalTable);
+            var parser = new OnePaceResponseParser(Settings, _httpClient, GetCanonicalTable, _logger);
             parser.SetSearchCriteria(_currentSearchCriteria);
             return parser;
         }
@@ -181,13 +181,15 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
         private readonly OnePaceSettings _settings;
         private readonly IIndexerHttpClient _httpClient;
         private readonly Func<string, OnePaceTable> _tableProvider;
+        private readonly Logger _logger;
         private SearchCriteriaBase _searchCriteria;
 
-        public OnePaceResponseParser(OnePaceSettings settings, IIndexerHttpClient httpClient, Func<string, OnePaceTable> tableProvider = null)
+        public OnePaceResponseParser(OnePaceSettings settings, IIndexerHttpClient httpClient, Func<string, OnePaceTable> tableProvider = null, Logger logger = null)
         {
             _settings = settings;
             _httpClient = httpClient;
             _tableProvider = tableProvider;
+            _logger = logger;
         }
 
         public void SetSearchCriteria(SearchCriteriaBase searchCriteria)
@@ -198,7 +200,7 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
         public IList<ReleaseInfo> ParseResponse(IndexerResponse indexerResponse)
         {
             var table = GetTable();
-            var releases = OnePaceReleaseBuilder.Build(indexerResponse.Content, table);
+            var releases = OnePaceReleaseBuilder.Build(indexerResponse.Content, table, _logger);
             return FilterReleases(releases);
         }
 
