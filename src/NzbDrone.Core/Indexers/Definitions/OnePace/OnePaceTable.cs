@@ -17,6 +17,7 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
         public string CanonicalUrl => _document.CanonicalUrl;
         public string LatestUrl => _document.LatestUrl;
         public IReadOnlyList<OnePaceArc> Arcs => _document.Arcs;
+        public int EpisodeCount => _episodes.Count;
 
         private OnePaceTable(OnePaceTableDocument document)
         {

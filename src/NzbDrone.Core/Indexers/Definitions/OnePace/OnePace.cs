@@ -54,6 +54,8 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
         private static string _cachedTableUrl;
         private static DateTime _tableFetchedAt;
         private static OnePaceTable _cachedTable;
+        private const int ExpectedTableVersion = 2;
+        private static bool _tableVersionMismatchWarned;
         private static string _cachedReleasesKey;
         private static IList<ReleaseInfo> _cachedReleases;
         private static DateTime _releasesFetchedAt;
@@ -160,6 +162,7 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
                     string.Equals(_cachedTableUrl, tableUrl, StringComparison.Ordinal) &&
                     DateTime.UtcNow - _tableFetchedAt < TableCacheTtl)
                 {
+                    _logger.Debug("One Pace canonical table v{0} served from cache", _cachedTable.TableVersion);
                     return _cachedTable;
                 }
 
@@ -177,6 +180,14 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
                 _cachedTableUrl = tableUrl;
                 _tableFetchedAt = DateTime.UtcNow;
                 _cachedTable = table;
+
+                if (table.TableVersion != ExpectedTableVersion && !_tableVersionMismatchWarned)
+                {
+                    _logger.Warn("One Pace canonical table v{0} differs from expected v2; mapping may be incorrect", table.TableVersion);
+                    _tableVersionMismatchWarned = true;
+                }
+
+                _logger.Info("One Pace canonical table v{0} loaded ({1} arcs, {2} episodes) from {3}", table.TableVersion, table.Arcs?.Count ?? 0, table.EpisodeCount, tableUrl);
 
                 return table;
             }
