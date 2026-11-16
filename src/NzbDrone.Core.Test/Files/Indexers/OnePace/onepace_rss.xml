@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:torrent="http://xmlns.ezrss.it/0.1/">
+  <channel>
+    <title>One Pace Releases</title>
+    <item>
+      <title>[One Pace][607–608] Fishman Island 03 [1080p][c3961cbc].mkv</title>
+      <link>https://onepace.net/download/fishman-island-03.torrent</link>
+      <guid>urn:btih:C3961CBC00000000000000000000000000000000</guid>
+      <pubDate>Sat, 15 Nov 2025 12:00:00 +0000</pubDate>
+      <category>cut/regular</category>
+      <description>Manga chapters: 607-608. Anime episodes: 526-527.</description>
+      <enclosure url="https://onepace.net/download/fishman-island-03.torrent" length="34073" type="application/x-bittorrent" />
+      <torrent:infoHash>C3961CBC00000000000000000000000000000000</torrent:infoHash>
+      <torrent:magnetURI>magnet:?xt=urn:btih:C3961CBC00000000000000000000000000000000&amp;dn=Fishman+Island+03</torrent:magnetURI>
+    </item>
+    <item>
+      <title>[One Pace][1058-1059] Egghead 01 [1080p][A0000E75].mkv</title>
+      <link>https://onepace.net/download/egghead-01-extended.torrent</link>
+      <guid>urn:btih:A0000E7500000000000000000000000000000000</guid>
+      <pubDate>Sun, 16 Nov 2025 12:00:00 +0000</pubDate>
+      <category>cut/extended</category>
+      <description>Manga chapters: 1058-1059.</description>
+      <enclosure url="https://onepace.net/download/egghead-01-extended.torrent" length="45000" type="application/x-bittorrent" />
+      <torrent:infoHash>A0000E7500000000000000000000000000000000</torrent:infoHash>
+      <torrent:magnetURI>magnet:?xt=urn:btih:A0000E7500000000000000000000000000000000&amp;dn=Egghead+01+Extended</torrent:magnetURI>
+    </item>
+    <item>
+      <title>[One Pace][977-978] Onigashima 01 [1080p][A0000E11].mkv</title>
+      <link>https://onepace.net/download/onigashima-01-outdated.torrent</link>
+      <guid>urn:btih:A0000E1100000000000000000000000000000000</guid>
+      <pubDate>Mon, 17 Nov 2025 12:00:00 +0000</pubDate>
+      <category>outdated</category>
+      <description>Manga chapters: 977-978.</description>
+      <enclosure url="https://onepace.net/download/onigashima-01-outdated.torrent" length="56000" type="application/x-bittorrent" />
+      <torrent:infoHash>A0000E1100000000000000000000000000000000</torrent:infoHash>
+      <torrent:magnetURI>magnet:?xt=urn:btih:A0000E1100000000000000000000000000000000&amp;dn=Onigashima+01+Outdated</torrent:magnetURI>
+    </item>
+    <item>
+      <title>[One Pace][1-2] Romance Dawn 01 [1080p][B0000001].mkv</title>
+      <link>https://onepace.net/download/romance-dawn-01-both.torrent</link>
+      <guid>urn:btih:B000000100000000000000000000000000000000</guid>
+      <pubDate>Tue, 18 Nov 2025 12:00:00 +0000</pubDate>
+      <category>cut/extended</category>
+      <category>outdated</category>
+      <description>Manga chapters: 1-2.</description>
+      <enclosure url="https://onepace.net/download/romance-dawn-01-both.torrent" length="78000" type="application/x-bittorrent" />
+      <torrent:infoHash>B000000100000000000000000000000000000000</torrent:infoHash>
+      <torrent:magnetURI>magnet:?xt=urn:btih:B000000100000000000000000000000000000000&amp;dn=Romance+Dawn+01+Both</torrent:magnetURI>
+    </item>
+  </channel>
+</rss>

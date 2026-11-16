@@ -120,4 +120,20 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
         public string MangaChapters { get; set; }
         public string Crc32 { get; set; }
     }
+
+    public class OnePaceRssItem
+    {
+        public string Title { get; set; }
+        public string Guid { get; set; }
+        public string DownloadUrl { get; set; }
+        public string InfoHash { get; set; }
+        public string MagnetUri { get; set; }
+        public long Size { get; set; }
+        public string ArcName { get; set; }
+        public int ArcEpisode { get; set; }
+        public string Chapters { get; set; }
+        public string Crc { get; set; }
+        public bool IsExtended { get; set; }
+        public bool IsOutdated { get; set; }
+    }
 }
