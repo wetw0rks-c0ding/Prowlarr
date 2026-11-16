@@ -207,6 +207,41 @@ namespace NzbDrone.Core.Test.IndexerTests.OnePaceTests
         }
 
         [Test]
+        public void Cached_releases_serve_searches_without_http()
+        {
+            var table = OnePaceTable.Parse(SampleTable);
+            var httpClient = Mocker.GetMock<IIndexerHttpClient>();
+            IList<ReleaseInfo> built = null;
+            var parser = new OnePaceResponseParser(new OnePaceSettings(), httpClient.Object, _ => table, null, r => built = r);
+
+            var request = new HttpRequest("https://onepace.net/en/releases/rss.xml");
+            var rssResponse = new HttpResponse(request, new HttpHeader(), new CookieCollection(), SampleRss);
+
+            parser.SetSearchCriteria(new TvSearchCriteria { TvdbId = 9000000 });
+            parser.ParseResponse(new IndexerResponse(new IndexerRequest(request), rssResponse));
+
+            // The unfiltered list is what gets cached, so every later search can be answered from it.
+            built.Should().NotBeNull();
+            built.Should().HaveCount(2);
+
+            var bySeason = OnePaceResponseParser.FromCachedReleases(built, new TvSearchCriteria { Season = 37 });
+            bySeason.Releases.Should().HaveCount(1);
+            bySeason.Releases.Single().Title.Should().Contain("Egghead");
+
+            var byEpisode = OnePaceResponseParser.FromCachedReleases(built, new TvSearchCriteria { Season = 29, Episode = "3" });
+            byEpisode.Releases.Should().HaveCount(1);
+            byEpisode.Releases.Single().Title.Should().Contain("S29E03");
+
+            var wrongSeries = OnePaceResponseParser.FromCachedReleases(built, new TvSearchCriteria { TvdbId = 12345 });
+            wrongSeries.Releases.Should().BeEmpty();
+
+            var everything = OnePaceResponseParser.FromCachedReleases(built, new TvSearchCriteria { TvdbId = 9000000 });
+            everything.Releases.Should().HaveCount(2);
+
+            httpClient.Verify(c => c.Execute(It.IsAny<HttpRequest>()), Times.Never);
+        }
+
+        [Test]
         public void PubDate_is_parsed_with_invariant_culture()
         {
             var original = Thread.CurrentThread.CurrentCulture;

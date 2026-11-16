@@ -20,6 +20,12 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
     {
         // RateLimit here is request spacing (HttpIndexerBase throttling), not RSS poll cadence.
         // RSS sync scheduling is controlled by Prowlarr's global RSS sync mechanism/config, not per-indexer.
+        //
+        // It is enforced by HttpClient as a BLOCKING wait keyed on the upstream host, so a large
+        // value makes every caller (Sonarr episode/season searches included) sleep until the window
+        // opens. Requests are few anyway because the parsed feed is cached (see ReleasesCacheTtl):
+        // a 15 second spacing bounds the worst-case wait for a cache miss without letting a burst
+        // of episode searches hit onepace.net twice in quick succession.
         public override string Name => "One Pace";
         public override string[] IndexerUrls => new[] { "https://onepace.net/en/releases/rss.xml" };
         public override string Description => "One Pace official release feed indexed via canonical arc table";
@@ -30,14 +36,27 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
         public override bool SupportsPagination => false;
         public override bool SupportsSearch => true;
         public override bool SupportsRss => true;
-        public override TimeSpan RateLimit => TimeSpan.FromMinutes(15);
+        public override TimeSpan RateLimit => TimeSpan.FromSeconds(15);
         public override IndexerCapabilities Capabilities => SetCapabilities();
 
         private static readonly TimeSpan TableCacheTtl = TimeSpan.FromMinutes(15);
-        private readonly object _tableLock = new();
-        private string _cachedTableUrl;
-        private DateTime _tableFetchedAt;
-        private OnePaceTable _cachedTable;
+
+        // The whole feed is one 1.9 MB request and Sonarr asks for it once per episode or season, so
+        // parse it once and serve every search in this window from memory. Without this a series
+        // search would re-download the feed 140+ times.
+        private static readonly TimeSpan ReleasesCacheTtl = TimeSpan.FromMinutes(10);
+
+        // Providers are resolved transiently (DryIoc AutoAddServices registers concrete types as
+        // Transient), so a new OnePace object is created for every search. Caches therefore have to
+        // be static, keyed on the settings that produced them.
+        private static readonly object TableLock = new();
+        private static readonly object ReleasesLock = new();
+        private static string _cachedTableUrl;
+        private static DateTime _tableFetchedAt;
+        private static OnePaceTable _cachedTable;
+        private static string _cachedReleasesKey;
+        private static IList<ReleaseInfo> _cachedReleases;
+        private static DateTime _releasesFetchedAt;
         private SearchCriteriaBase _currentSearchCriteria;
 
         public OnePace(IIndexerHttpClient httpClient,
@@ -56,7 +75,7 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
 
         public override IParseIndexerResponse GetParser()
         {
-            var parser = new OnePaceResponseParser(Settings, _httpClient, GetCanonicalTable, _logger);
+            var parser = new OnePaceResponseParser(Settings, _httpClient, GetCanonicalTable, _logger, CacheReleases);
             parser.SetSearchCriteria(_currentSearchCriteria);
             return parser;
         }
@@ -64,12 +83,24 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
         public override Task<IndexerPageableQueryResult> Fetch(BasicSearchCriteria searchCriteria)
         {
             _currentSearchCriteria = searchCriteria;
+            var cached = GetCachedReleases();
+            if (cached != null && searchCriteria.Offset is not > 0)
+            {
+                return Task.FromResult(OnePaceResponseParser.FromCachedReleases(cached, searchCriteria));
+            }
+
             return base.Fetch(searchCriteria);
         }
 
         public override Task<IndexerPageableQueryResult> Fetch(TvSearchCriteria searchCriteria)
         {
             _currentSearchCriteria = searchCriteria;
+            var cached = GetCachedReleases();
+            if (cached != null && searchCriteria.Offset is not > 0)
+            {
+                return Task.FromResult(OnePaceResponseParser.FromCachedReleases(cached, searchCriteria));
+            }
+
             return base.Fetch(searchCriteria);
         }
 
@@ -91,9 +122,39 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
             return base.Fetch(searchCriteria);
         }
 
+        private IList<ReleaseInfo> GetCachedReleases()
+        {
+            lock (ReleasesLock)
+            {
+                if (_cachedReleases != null &&
+                    string.Equals(_cachedReleasesKey, ReleasesCacheKey(), StringComparison.Ordinal) &&
+                    DateTime.UtcNow - _releasesFetchedAt < ReleasesCacheTtl)
+                {
+                    return _cachedReleases;
+                }
+
+                return null;
+            }
+        }
+
+        private void CacheReleases(IList<ReleaseInfo> releases)
+        {
+            lock (ReleasesLock)
+            {
+                _cachedReleasesKey = ReleasesCacheKey();
+                _cachedReleases = releases;
+                _releasesFetchedAt = DateTime.UtcNow;
+            }
+        }
+
+        private string ReleasesCacheKey()
+        {
+            return $"{Settings?.BaseUrl}|{Settings?.CanonicalTableUrl}";
+        }
+
         private OnePaceTable GetCanonicalTable(string tableUrl)
         {
-            lock (_tableLock)
+            lock (TableLock)
             {
                 if (_cachedTable != null &&
                     string.Equals(_cachedTableUrl, tableUrl, StringComparison.Ordinal) &&
@@ -182,15 +243,17 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
         private readonly OnePaceSettings _settings;
         private readonly IIndexerHttpClient _httpClient;
         private readonly Func<string, OnePaceTable> _tableProvider;
+        private readonly Action<IList<ReleaseInfo>> _onBuilt;
         private readonly Logger _logger;
         private SearchCriteriaBase _searchCriteria;
 
-        public OnePaceResponseParser(OnePaceSettings settings, IIndexerHttpClient httpClient, Func<string, OnePaceTable> tableProvider = null, Logger logger = null)
+        public OnePaceResponseParser(OnePaceSettings settings, IIndexerHttpClient httpClient, Func<string, OnePaceTable> tableProvider = null, Logger logger = null, Action<IList<ReleaseInfo>> onBuilt = null)
         {
             _settings = settings;
             _httpClient = httpClient;
             _tableProvider = tableProvider;
             _logger = logger;
+            _onBuilt = onBuilt;
         }
 
         public void SetSearchCriteria(SearchCriteriaBase searchCriteria)
@@ -202,7 +265,20 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
         {
             var table = GetTable();
             var releases = OnePaceReleaseBuilder.Build(indexerResponse.Content, table, _logger);
-            return FilterReleases(releases);
+            _onBuilt?.Invoke(releases);
+            return FilterReleases(releases, _searchCriteria);
+        }
+
+        /// <summary>
+        /// Serves a search from an already-built release list (the feed and table were fetched
+        /// once and cached) without any HTTP request, including the rate-limit wait.
+        /// </summary>
+        public static IndexerPageableQueryResult FromCachedReleases(IList<ReleaseInfo> releases, SearchCriteriaBase searchCriteria)
+        {
+            return new IndexerPageableQueryResult
+            {
+                Releases = FilterReleases(releases, searchCriteria)
+            };
         }
 
         private OnePaceTable GetTable()
@@ -229,14 +305,19 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
 
         private IList<ReleaseInfo> FilterReleases(IList<ReleaseInfo> releases)
         {
-            if (_searchCriteria == null)
+            return FilterReleases(releases, _searchCriteria);
+        }
+
+        private static IList<ReleaseInfo> FilterReleases(IList<ReleaseInfo> releases, SearchCriteriaBase searchCriteria)
+        {
+            if (searchCriteria == null)
             {
                 return releases;
             }
 
             IEnumerable<ReleaseInfo> filtered = releases;
 
-            if (_searchCriteria is TvSearchCriteria tv)
+            if (searchCriteria is TvSearchCriteria tv)
             {
                 if (tv.TvdbId.HasValue && tv.TvdbId.Value != 9000000)
                 {
@@ -267,7 +348,7 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
                     filtered = filtered.Where(r => r.Title != null && r.Title.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0);
                 }
             }
-            else if (_searchCriteria is BasicSearchCriteria basic)
+            else if (searchCriteria is BasicSearchCriteria basic)
             {
                 var query = basic.SanitizedSearchTerm;
                 if (!string.IsNullOrWhiteSpace(query))

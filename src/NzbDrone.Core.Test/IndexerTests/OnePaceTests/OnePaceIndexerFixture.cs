@@ -74,7 +74,11 @@ namespace NzbDrone.Core.Test.IndexerTests.OnePaceTests
             Subject.Capabilities.Categories.SupportedCategories(new[] { NewznabStandardCategory.TV.Id }).Should().NotBeEmpty();
             Subject.Capabilities.Categories.SupportedCategories(new[] { NewznabStandardCategory.TVAnime.Id }).Should().NotBeEmpty();
             Subject.SupportsSearch.Should().BeTrue();
-            Subject.RateLimit.Should().BeGreaterOrEqualTo(TimeSpan.FromMinutes(15));
+
+            // RateLimit is a client-side BLOCKING wait keyed on the upstream host, so a large value
+            // makes every Sonarr search sleep. It must stay small; repeat traffic is avoided by the
+            // parsed-feed cache instead.
+            Subject.RateLimit.Should().Be(TimeSpan.FromSeconds(15));
         }
     }
 }
