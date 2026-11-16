@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns="https://www.rssboard.org/rss-specification" xmlns:torrent="http://xmlns.ezrss.it/0.1/">
+  <channel>
+    <title>One Pace Releases</title>
+    <item>
+      <title>[One Pace][607-608] Fishman Island 03 [1080p][C3961CBC].mkv</title>
+      <link>https://onepace.net/download/fishman-island-03.torrent</link>
+      <guid>urn:btih:C3961CBC00000000000000000000000000000000</guid>
+      <pubDate>Sat, 15 Nov 2025 12:00:00 +0000</pubDate>
+      <category>cut/regular</category>
+      <description>Manga chapters: 607-608. Anime episodes: 526-527.</description>
+      <enclosure url="https://onepace.net/download/fishman-island-03.torrent" length="34073" type="application/x-bittorrent" />
+      <torrent:infoHash>C3961CBC00000000000000000000000000000000</torrent:infoHash>
+      <torrent:magnetURI>magnet:?xt=urn:btih:C3961CBC00000000000000000000000000000000&amp;dn=Fishman+Island+03</torrent:magnetURI>
+    </item>
+  </channel>
+</rss>

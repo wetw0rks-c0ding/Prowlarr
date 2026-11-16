@@ -28,7 +28,7 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
             }
 
             var doc = XDocument.Parse(xml);
-            var items = doc.Descendants("item");
+            var items = Children(doc, "item");
 
             foreach (var item in items)
             {
@@ -42,8 +42,8 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
                 }
                 catch (Exception ex)
                 {
-                    var guid = (string)item.Element("guid") ?? "(unknown guid)";
-                    var title = (string)item.Element("title") ?? "(unknown title)";
+                    var guid = (string)Child(item, "guid") ?? "(unknown guid)";
+                    var title = (string)Child(item, "title") ?? "(unknown title)";
                     logger?.Warn(ex, "Skipping malformed One Pace RSS item {0} - {1}", guid, title);
                 }
             }
@@ -53,10 +53,10 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
 
         private static OnePaceRssItem ParseItem(XElement item)
         {
-            var rawTitle = (string)item.Element("title") ?? string.Empty;
+            var rawTitle = (string)Child(item, "title") ?? string.Empty;
             var normalizedTitle = NormalizeTitle(rawTitle);
 
-            var categories = item.Elements("category").Select(c => ((string)c ?? string.Empty).Trim()).ToList();
+            var categories = Children(item, "category").Select(c => ((string)c ?? string.Empty).Trim()).ToList();
             var isExtended = categories.Any(c => string.Equals(c, "cut/extended", StringComparison.OrdinalIgnoreCase));
             var isOutdated = categories.Any(c => string.Equals(c, "outdated", StringComparison.OrdinalIgnoreCase));
 
@@ -85,15 +85,15 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
                 }
             }
 
-            var enclosure = item.Element("enclosure");
-            long.TryParse((string)enclosure?.Attribute("length"), out var size);
+            var enclosure = Child(item, "enclosure");
+            long.TryParse(Attr(enclosure, "length"), out var size);
 
-            var downloadUrl = (string)enclosure?.Attribute("url") ?? (string)item.Element("link") ?? string.Empty;
-            var infoHash = ((string)item.Element(TorrentNs + "infoHash") ?? string.Empty).Trim().ToUpperInvariant();
-            var magnet = (string)item.Element(TorrentNs + "magnetURI") ?? string.Empty;
-            var guid = (string)item.Element("guid") ?? string.Empty;
+            var downloadUrl = Attr(enclosure, "url") ?? (string)Child(item, "link") ?? string.Empty;
+            var infoHash = ((string)Child(item, "infoHash", TorrentNs) ?? string.Empty).Trim().ToUpperInvariant();
+            var magnet = (string)Child(item, "magnetURI", TorrentNs) ?? string.Empty;
+            var guid = (string)Child(item, "guid") ?? string.Empty;
             DateTime? publishDate = null;
-            var pubDateValue = (string)item.Element("pubDate");
+            var pubDateValue = (string)Child(item, "pubDate");
             if (DateTimeOffset.TryParse(pubDateValue, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AllowWhiteSpaces, out var parsedDate))
             {
                 publishDate = parsedDate.UtcDateTime;
@@ -115,6 +115,41 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
                 IsOutdated = isOutdated,
                 PublishDate = publishDate
             };
+        }
+
+        private static IEnumerable<XElement> Children(XContainer container, string localName)
+        {
+            return container.Descendants().Where(e => e.Name.LocalName == localName);
+        }
+
+        private static IEnumerable<XElement> Children(XElement parent, string localName)
+        {
+            return parent.Elements().Where(e => e.Name.LocalName == localName);
+        }
+
+        private static XElement Child(XElement parent, string localName)
+        {
+            return parent?.Elements().FirstOrDefault(e => e.Name.LocalName == localName);
+        }
+
+        private static XElement Child(XElement parent, string localName, XNamespace preferredNs)
+        {
+            if (parent == null)
+            {
+                return null;
+            }
+
+            return parent.Element(preferredNs + localName) ?? Child(parent, localName);
+        }
+
+        private static string Attr(XElement element, string localName)
+        {
+            if (element == null)
+            {
+                return null;
+            }
+
+            return (string)element.Attributes().FirstOrDefault(a => a.Name.LocalName == localName);
         }
 
         private static string NormalizeTitle(string title)

@@ -66,5 +66,44 @@ namespace NzbDrone.Core.Test.IndexerTests.OnePaceTests
             both.Title.Should().Contain("[Extended]");
             both.Title.Should().Contain("[Outdated]");
         }
+
+        [Test]
+        public void Default_namespace_fixture_parses_production_feed_shape()
+        {
+            var xml = ReadAllText(@"Files/Indexers/OnePace/onepace_rss_defaultns.xml");
+            var parser = new OnePaceParser();
+
+            var items = parser.Parse(xml);
+
+            items.Should().HaveCount(1);
+            var item = items.Single();
+
+            item.Title.Should().Be("[One Pace][607-608] Fishman Island 03 [1080p][C3961CBC].mkv");
+            item.Guid.Should().Be("urn:btih:C3961CBC00000000000000000000000000000000");
+            item.DownloadUrl.Should().Be("https://onepace.net/download/fishman-island-03.torrent");
+            item.Size.Should().Be(34073);
+            item.InfoHash.Should().Be("C3961CBC00000000000000000000000000000000");
+            item.MagnetUri.Should().Contain("magnet:?xt=urn:btih:C3961CBC00000000000000000000000000000000");
+            item.Chapters.Should().Be("607-608");
+            item.ArcName.Should().Be("Fishman Island");
+            item.ArcEpisode.Should().Be(3);
+            item.Crc.Should().Be("C3961CBC");
+            item.IsExtended.Should().BeFalse();
+            item.IsOutdated.Should().BeFalse();
+            item.PublishDate.Should().NotBeNull();
+        }
+
+        [Test]
+        public void No_namespace_fixture_still_parses_backward_compatibility()
+        {
+            var xml = ReadAllText(RssPath);
+            var parser = new OnePaceParser();
+
+            var items = parser.Parse(xml);
+
+            items.Should().HaveCount(4);
+            items.Single(i => i.InfoHash == "C3961CBC00000000000000000000000000000000")
+                 .ArcName.Should().Be("Fishman Island");
+        }
     }
 }
