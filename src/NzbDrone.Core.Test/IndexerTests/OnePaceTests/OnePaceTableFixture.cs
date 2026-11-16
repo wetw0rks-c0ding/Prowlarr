@@ -89,5 +89,49 @@ namespace NzbDrone.Core.Test.IndexerTests.OnePaceTests
             result.LibrarySeason.Should().Be(37);
             result.Part.Should().Be(36);
         }
+
+        [Test]
+        public void Resolve_UnknownCrcOnly_ReturnsNull()
+        {
+            var table = OnePaceTable.Parse(SampleTable);
+
+            var result = table.Resolve(crc32: "DEADBEEF");
+
+            result.Should().BeNull();
+        }
+
+        [Test]
+        public void Resolve_UnknownChaptersOnly_ReturnsNull()
+        {
+            var table = OnePaceTable.Parse(SampleTable);
+
+            var result = table.Resolve(chapters: "999-1000");
+
+            result.Should().BeNull();
+        }
+
+        [Test]
+        public void Resolve_KnownCrc_StillResolves()
+        {
+            var table = OnePaceTable.Parse(SampleTable);
+
+            var result = table.Resolve(crc32: "C3961CBC");
+
+            result.Should().NotBeNull();
+            result.LibrarySeason.Should().Be(29);
+            result.ArcEpisode.Should().Be(3);
+        }
+
+        [Test]
+        public void Resolve_KnownChapters_StillResolves()
+        {
+            var table = OnePaceTable.Parse(SampleTable);
+
+            var result = table.Resolve(chapters: "607-608");
+
+            result.Should().NotBeNull();
+            result.LibrarySeason.Should().Be(29);
+            result.ArcEpisode.Should().Be(3);
+        }
     }
 }

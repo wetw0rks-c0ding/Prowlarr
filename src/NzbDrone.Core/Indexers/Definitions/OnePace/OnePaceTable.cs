@@ -56,6 +56,8 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
             }
 
             IEnumerable<IndexedEpisode> candidates = _episodes;
+            var crcMatched = false;
+            var chaptersMatched = false;
 
             if (!string.IsNullOrEmpty(normCrc))
             {
@@ -63,6 +65,7 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
                 if (byCrc.Count > 0)
                 {
                     candidates = byCrc;
+                    crcMatched = true;
                 }
             }
 
@@ -90,7 +93,13 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
                 if (byChapters.Count > 0)
                 {
                     candidates = byChapters;
+                    chaptersMatched = true;
                 }
+            }
+
+            if (!crcMatched && !chaptersMatched)
+            {
+                return null;
             }
 
             var match = candidates.FirstOrDefault();
