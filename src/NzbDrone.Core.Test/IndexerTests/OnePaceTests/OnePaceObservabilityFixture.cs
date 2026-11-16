@@ -11,6 +11,7 @@ using NzbDrone.Common.Http;
 using NzbDrone.Core.Indexers;
 using NzbDrone.Core.Indexers.Definitions.OnePace;
 using NzbDrone.Core.Test.Framework;
+using NzbDrone.Test.Common;
 
 namespace NzbDrone.Core.Test.IndexerTests.OnePaceTests
 {
@@ -169,6 +170,8 @@ namespace NzbDrone.Core.Test.IndexerTests.OnePaceTests
 
                 warnLines.Should().HaveCount(1);
                 infoLines.Should().HaveCount(1);
+
+                ExceptionVerification.ExpectedWarns(1);
             }
             finally
             {
