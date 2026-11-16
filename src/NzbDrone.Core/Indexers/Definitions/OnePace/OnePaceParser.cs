@@ -82,6 +82,11 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
             var infoHash = ((string)item.Element(TorrentNs + "infoHash") ?? string.Empty).Trim().ToUpperInvariant();
             var magnet = (string)item.Element(TorrentNs + "magnetURI") ?? string.Empty;
             var guid = (string)item.Element("guid") ?? string.Empty;
+            DateTime? publishDate = null;
+            if (DateTime.TryParse((string)item.Element("pubDate"), out var parsedDate))
+            {
+                publishDate = parsedDate.ToUniversalTime();
+            }
 
             return new OnePaceRssItem
             {
@@ -96,7 +101,8 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
                 Chapters = chapters,
                 Crc = crc,
                 IsExtended = isExtended,
-                IsOutdated = isOutdated
+                IsOutdated = isOutdated,
+                PublishDate = publishDate
             };
         }
 

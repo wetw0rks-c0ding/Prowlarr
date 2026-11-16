@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
 
@@ -135,5 +136,6 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
         public string Crc { get; set; }
         public bool IsExtended { get; set; }
         public bool IsOutdated { get; set; }
+        public DateTime? PublishDate { get; set; }
     }
 }
