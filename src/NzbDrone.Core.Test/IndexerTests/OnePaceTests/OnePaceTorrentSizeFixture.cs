@@ -14,6 +14,7 @@ using NzbDrone.Core.Indexers;
 using NzbDrone.Core.Indexers.Definitions.OnePace;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Test.Framework;
+using NzbDrone.Test.Common;
 
 namespace NzbDrone.Core.Test.IndexerTests.OnePaceTests
 {
@@ -139,17 +140,30 @@ namespace NzbDrone.Core.Test.IndexerTests.OnePaceTests
 
             releases.Should().HaveCount(1);
             releases.Single().Size.Should().Be(EnclosureSize);
+
+            // The resolver logs one Warn because the size fetch failed and the
+            // enclosure length was kept; declare it so teardown sees no unexpected log.
+            ExceptionVerification.ExpectedWarns(1);
         }
 
         [Test]
         public void CorruptCacheFile_StartsEmpty_WithoutThrowing()
         {
-            var path = Path.Combine(TempFolder, OnePaceFileSizeStore.CacheFileName);
+            // Use a path Setup has not registered: ForPath returns the already-created
+            // instance for the registered path, which would skip Load() entirely and never
+            // exercise the corrupt-file branch.
+            var cacheFolder = Path.Combine(TempFolder, "corrupt-cache");
+            Directory.CreateDirectory(cacheFolder);
+            var path = Path.Combine(cacheFolder, OnePaceFileSizeStore.CacheFileName);
             File.WriteAllText(path, "{ this is not json ");
 
-            var store = OnePaceFileSizeStore.ForPath(Path.Combine(TempFolder, OnePaceFileSizeStore.CacheFileName), TestLogger);
+            var store = OnePaceFileSizeStore.ForPath(path, TestLogger);
 
             store.TryGet("anything", out _).Should().BeFalse();
+
+            // Loading the unreadable file logs exactly one Warn; declare it so teardown
+            // sees no unexpected log and the corrupt-file path is proven to have run.
+            ExceptionVerification.ExpectedWarns(1);
 
             store.Set("ABC123", 12345);
             store.TryGet("ABC123", out var value).Should().BeTrue();
