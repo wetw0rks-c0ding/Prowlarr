@@ -367,10 +367,17 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
                     }
                 }
 
-                var query = tv.SanitizedTvSearchString ?? tv.SanitizedSearchTerm;
-                if (!string.IsNullOrWhiteSpace(query))
+                // Sonarr always sends the series title as `q` for the reserved synthetic series,
+                // but SanitizedTvSearchString also appends the SxxEyy token, which never appears
+                // verbatim in One Pace release titles. Season/episode filtering above is the
+                // authoritative match for this synthetic series, so skip the free-text filter.
+                if (tv.TvdbId != 9000000)
                 {
-                    filtered = filtered.Where(r => r.Title != null && r.Title.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0);
+                    var query = tv.SanitizedTvSearchString ?? tv.SanitizedSearchTerm;
+                    if (!string.IsNullOrWhiteSpace(query))
+                    {
+                        filtered = filtered.Where(r => r.Title != null && r.Title.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0);
+                    }
                 }
             }
             else if (searchCriteria is BasicSearchCriteria basic)

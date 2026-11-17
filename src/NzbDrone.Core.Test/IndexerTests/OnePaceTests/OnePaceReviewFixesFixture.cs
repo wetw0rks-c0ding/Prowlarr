@@ -210,6 +210,69 @@ namespace NzbDrone.Core.Test.IndexerTests.OnePaceTests
         }
 
         [Test]
+        public void ReservedId_tvdb_search_with_series_title_query_returns_release()
+        {
+            const string wanoTable = @"{
+  ""schemaVersion"": 1,
+  ""tableVersion"": 2,
+  ""canonicalUrl"": ""https://piracyhub.win/onepace/onepace-arcs.v1.json"",
+  ""seriesTitle"": ""One Pace"",
+  ""reservedSeriesId"": ""9000000"",
+  ""arcs"": [
+    {
+      ""part"": 35, ""librarySeason"": 35, ""title"": ""Wano"", ""originaltitle"": ""Wano"",
+      ""aliases"": [""Wano""], ""synthetic"": false,
+      ""episodes"": [
+        { ""arcEpisode"": 62, ""librarySeason"": 35, ""part"": 35, ""mangaChapters"": ""1012-1013"", ""standardCrc32"": ""562018E8"", ""extendedCrc32"": null, ""extended"": false, ""outdated"": false, ""invariantTitle"": null, ""sourceTitle"": null }
+      ]
+    }
+  ]
+}";
+            const string wanoRss = @"<?xml version=""1.0"" encoding=""UTF-8""?>
+<rss version=""2.0"" xmlns:torrent=""http://xmlns.ezrss.it/0.1/"">
+  <channel>
+    <item>
+      <title>[One Pace][1012-1013] Wano 62 [1080p][562018E8].mkv</title>
+      <guid>guid-wano-62</guid>
+      <link>https://onepace.net/download/wano-62.torrent</link>
+      <pubDate>Sun, 15 Nov 2026 00:51:14 +0000</pubDate>
+      <enclosure url=""https://onepace.net/download/wano-62.torrent"" length=""34073"" type=""application/x-bittorrent"" />
+      <torrent:infoHash>562018E8000000000000000000000000000000</torrent:infoHash>
+    </item>
+  </channel>
+</rss>";
+
+            var table = OnePaceTable.Parse(wanoTable);
+            var httpClient = Mocker.GetMock<IIndexerHttpClient>().Object;
+            var parser = new OnePaceResponseParser(new OnePaceSettings(), httpClient, _ => table);
+            var request = new HttpRequest("https://onepace.net/en/releases/rss.xml");
+            var rssResponse = new HttpResponse(request, new HttpHeader(), new CookieCollection(), wanoRss);
+
+            // Sonarr always sends the series title as `q` together with the reserved id, season and episode.
+            parser.SetSearchCriteria(new TvSearchCriteria
+            {
+                TvdbId = 9000000,
+                Season = 35,
+                Episode = "62",
+                SearchTerm = "One Pace"
+            });
+            var matched = parser.ParseResponse(new IndexerResponse(new IndexerRequest(request), rssResponse));
+            matched.Should().HaveCount(1);
+            matched.Single().Title.Should().Contain("S35E62");
+
+            // A different tvdb id must still be rejected.
+            parser.SetSearchCriteria(new TvSearchCriteria
+            {
+                TvdbId = 12345,
+                Season = 35,
+                Episode = "62",
+                SearchTerm = "One Pace"
+            });
+            var wrongSeries = parser.ParseResponse(new IndexerResponse(new IndexerRequest(request), rssResponse));
+            wrongSeries.Should().BeEmpty();
+        }
+
+        [Test]
         public void Cached_releases_serve_searches_without_http()
         {
             var table = OnePaceTable.Parse(SampleTable);
