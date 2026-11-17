@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using NLog;
+using NzbDrone.Common.EnvironmentInfo;
 using NzbDrone.Common.Http;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Indexers;
@@ -60,14 +61,18 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
         private static IList<ReleaseInfo> _cachedReleases;
         private static DateTime _releasesFetchedAt;
         private SearchCriteriaBase _currentSearchCriteria;
+        private readonly OnePaceSizeResolver _sizeResolver;
 
         public OnePace(IIndexerHttpClient httpClient,
                        IEventAggregator eventAggregator,
                        IIndexerStatusService indexerStatusService,
                        IConfigService configService,
+                       IAppFolderInfo appFolderInfo,
                        Logger logger)
             : base(httpClient, eventAggregator, indexerStatusService, configService, logger)
         {
+            var sizeStore = OnePaceFileSizeStore.For(appFolderInfo, logger);
+            _sizeResolver = new OnePaceSizeResolver(httpClient, sizeStore, logger);
         }
 
         public override IIndexerRequestGenerator GetRequestGenerator()
@@ -77,7 +82,7 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
 
         public override IParseIndexerResponse GetParser()
         {
-            var parser = new OnePaceResponseParser(Settings, _httpClient, GetCanonicalTable, _logger, CacheReleases);
+            var parser = new OnePaceResponseParser(Settings, _httpClient, GetCanonicalTable, _logger, CacheReleases, _sizeResolver);
             parser.SetSearchCriteria(_currentSearchCriteria);
             return parser;
         }
@@ -88,7 +93,7 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
             var cached = GetCachedReleases();
             if (cached != null && searchCriteria.Offset is not > 0)
             {
-                return Task.FromResult(OnePaceResponseParser.FromCachedReleases(cached, searchCriteria));
+                return Task.FromResult(OnePaceResponseParser.FromCachedReleases(cached, searchCriteria, _sizeResolver));
             }
 
             return base.Fetch(searchCriteria);
@@ -100,7 +105,7 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
             var cached = GetCachedReleases();
             if (cached != null && searchCriteria.Offset is not > 0)
             {
-                return Task.FromResult(OnePaceResponseParser.FromCachedReleases(cached, searchCriteria));
+                return Task.FromResult(OnePaceResponseParser.FromCachedReleases(cached, searchCriteria, _sizeResolver));
             }
 
             return base.Fetch(searchCriteria);
@@ -255,16 +260,18 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
         private readonly IIndexerHttpClient _httpClient;
         private readonly Func<string, OnePaceTable> _tableProvider;
         private readonly Action<IList<ReleaseInfo>> _onBuilt;
+        private readonly OnePaceSizeResolver _sizeResolver;
         private readonly Logger _logger;
         private SearchCriteriaBase _searchCriteria;
 
-        public OnePaceResponseParser(OnePaceSettings settings, IIndexerHttpClient httpClient, Func<string, OnePaceTable> tableProvider = null, Logger logger = null, Action<IList<ReleaseInfo>> onBuilt = null)
+        public OnePaceResponseParser(OnePaceSettings settings, IIndexerHttpClient httpClient, Func<string, OnePaceTable> tableProvider = null, Logger logger = null, Action<IList<ReleaseInfo>> onBuilt = null, OnePaceSizeResolver sizeResolver = null)
         {
             _settings = settings;
             _httpClient = httpClient;
             _tableProvider = tableProvider;
             _logger = logger;
             _onBuilt = onBuilt;
+            _sizeResolver = sizeResolver;
         }
 
         public void SetSearchCriteria(SearchCriteriaBase searchCriteria)
@@ -277,18 +284,25 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
             var table = GetTable();
             var releases = OnePaceReleaseBuilder.Build(indexerResponse.Content, table, _logger);
             _onBuilt?.Invoke(releases);
-            return FilterReleases(releases, _searchCriteria);
+
+            var filtered = FilterReleases(releases, _searchCriteria);
+            _sizeResolver?.Enrich(filtered);
+            return filtered;
         }
 
         /// <summary>
         /// Serves a search from an already-built release list (the feed and table were fetched
-        /// once and cached) without any HTTP request, including the rate-limit wait.
+        /// once and cached) without re-downloading the feed. Sizes come from the persistent
+        /// size cache, so a warm cache issues no torrent requests either.
         /// </summary>
-        public static IndexerPageableQueryResult FromCachedReleases(IList<ReleaseInfo> releases, SearchCriteriaBase searchCriteria)
+        public static IndexerPageableQueryResult FromCachedReleases(IList<ReleaseInfo> releases, SearchCriteriaBase searchCriteria, OnePaceSizeResolver sizeResolver = null)
         {
+            var filtered = FilterReleases(releases, searchCriteria);
+            sizeResolver?.Enrich(filtered);
+
             return new IndexerPageableQueryResult
             {
-                Releases = FilterReleases(releases, searchCriteria)
+                Releases = filtered
             };
         }
 
