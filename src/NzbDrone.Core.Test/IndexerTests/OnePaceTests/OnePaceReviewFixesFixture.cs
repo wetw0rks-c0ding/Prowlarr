@@ -14,6 +14,7 @@ using NzbDrone.Core.Indexers.Exceptions;
 using NzbDrone.Core.IndexerSearch.Definitions;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Test.Framework;
+using NzbDrone.Test.Common;
 
 namespace NzbDrone.Core.Test.IndexerTests.OnePaceTests
 {
@@ -169,6 +170,8 @@ namespace NzbDrone.Core.Test.IndexerTests.OnePaceTests
 
             Mocker.GetMock<IIndexerHttpClient>()
                   .Verify(c => c.Execute(It.Is<HttpRequest>(r => r.Url.ToString().Contains("onepace-arcs"))), Times.Once);
+
+            ExceptionVerification.ExpectedWarns(2);
         }
 
         [Test]
