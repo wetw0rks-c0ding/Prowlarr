@@ -206,7 +206,53 @@ namespace NzbDrone.Core.Test.IndexerTests.OnePaceTests
 
             parser.SetSearchCriteria(new TvSearchCriteria { TvdbId = 12345 });
             var wrongId = parser.ParseResponse(new IndexerResponse(new IndexerRequest(request), rssResponse));
-            wrongId.Should().BeEmpty();
+            wrongId.Should().HaveCount(2);
+        }
+
+        [Test]
+        public void Season_episode_filters_apply_when_tvdbid_mismatches()
+        {
+            const string skypieaTable = @"{
+  ""schemaVersion"": 1,
+  ""tableVersion"": 2,
+  ""canonicalUrl"": ""https://piracyhub.win/onepace/onepace-arcs.v1.json"",
+  ""seriesTitle"": ""One Pace"",
+  ""reservedSeriesId"": ""9000000"",
+  ""arcs"": [
+    {
+      ""part"": 16, ""librarySeason"": 16, ""title"": ""Skypiea"", ""originaltitle"": ""Skypiea"", ""aliases"": [""Skypiea""], ""synthetic"": false,
+      ""episodes"": [
+        { ""arcEpisode"": 1, ""librarySeason"": 16, ""part"": 16, ""mangaChapters"": ""237-238"", ""standardCrc32"": ""B5B6C7D8"", ""extendedCrc32"": null, ""extended"": false, ""outdated"": false, ""invariantTitle"": null, ""sourceTitle"": null }
+      ]
+    }
+  ]
+}";
+            const string skypieaRss = @"<?xml version=""1.0"" encoding=""UTF-8""?>
+<rss version=""2.0"" xmlns:torrent=""http://xmlns.ezrss.it/0.1/"">
+  <channel>
+    <item>
+      <title>[One Pace][237-238] Skypiea 01 [1080p][B5B6C7D8]</title>
+      <guid>guid-skypiea-01</guid>
+      <link>https://onepace.net/download/skypiea-01.torrent</link>
+      <pubDate>Sun, 15 Nov 2026 00:51:14 +0000</pubDate>
+      <enclosure url=""https://onepace.net/download/skypiea-01.torrent"" length=""34073"" type=""application/x-bittorrent"" />
+      <torrent:infoHash>C3961CBC00000000000000000000000000000000</torrent:infoHash>
+    </item>
+  </channel>
+</rss>";
+
+            var table = OnePaceTable.Parse(skypieaTable);
+            var settings = new OnePaceSettings();
+            var httpClient = Mocker.GetMock<IIndexerHttpClient>().Object;
+            var parser = new OnePaceResponseParser(settings, httpClient, _ => table);
+
+            var request = new HttpRequest("https://onepace.net/en/releases/rss.xml");
+            var rssResponse = new HttpResponse(request, new HttpHeader(), new CookieCollection(), skypieaRss);
+
+            parser.SetSearchCriteria(new TvSearchCriteria { TvdbId = 81797, Season = 16, Episode = "1" });
+            var skypiea = parser.ParseResponse(new IndexerResponse(new IndexerRequest(request), rssResponse));
+            skypiea.Should().HaveCount(1);
+            skypiea.Single().Title.Should().Contain("S16E01");
         }
 
         [Test]
@@ -260,7 +306,7 @@ namespace NzbDrone.Core.Test.IndexerTests.OnePaceTests
             matched.Should().HaveCount(1);
             matched.Single().Title.Should().Contain("S35E62");
 
-            // A different tvdb id must still be rejected.
+            // A non-reserved tvdb id no longer rejects the series; season/episode filtering is authoritative.
             parser.SetSearchCriteria(new TvSearchCriteria
             {
                 TvdbId = 12345,
@@ -269,7 +315,8 @@ namespace NzbDrone.Core.Test.IndexerTests.OnePaceTests
                 SearchTerm = "One Pace"
             });
             var wrongSeries = parser.ParseResponse(new IndexerResponse(new IndexerRequest(request), rssResponse));
-            wrongSeries.Should().BeEmpty();
+            wrongSeries.Should().HaveCount(1);
+            wrongSeries.Single().Title.Should().Contain("S35E62");
         }
 
         [Test]
@@ -299,7 +346,7 @@ namespace NzbDrone.Core.Test.IndexerTests.OnePaceTests
             byEpisode.Releases.Single().Title.Should().Contain("S29E03");
 
             var wrongSeries = OnePaceResponseParser.FromCachedReleases(built, new TvSearchCriteria { TvdbId = 12345 });
-            wrongSeries.Releases.Should().BeEmpty();
+            wrongSeries.Releases.Should().HaveCount(2);
 
             var everything = OnePaceResponseParser.FromCachedReleases(built, new TvSearchCriteria { TvdbId = 9000000 });
             everything.Releases.Should().HaveCount(2);

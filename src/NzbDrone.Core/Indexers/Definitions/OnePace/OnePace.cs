@@ -344,10 +344,6 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
 
             if (searchCriteria is TvSearchCriteria tv)
             {
-                if (tv.TvdbId.HasValue && tv.TvdbId.Value != 9000000)
-                {
-                    return Array.Empty<ReleaseInfo>();
-                }
 
                 if (tv.Season.HasValue)
                 {
@@ -371,7 +367,7 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
                 // but SanitizedTvSearchString also appends the SxxEyy token, which never appears
                 // verbatim in One Pace release titles. Season/episode filtering above is the
                 // authoritative match for this synthetic series, so skip the free-text filter.
-                if (tv.TvdbId != 9000000)
+                if (tv.TvdbId != 9000000 && tv.Season == null && string.IsNullOrWhiteSpace(tv.Episode))
                 {
                     var query = tv.SanitizedTvSearchString ?? tv.SanitizedSearchTerm;
                     if (!string.IsNullOrWhiteSpace(query))
