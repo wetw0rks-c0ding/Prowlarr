@@ -65,6 +65,43 @@ namespace NzbDrone.Core.Test.IndexerTests.OnePaceTests
         }
 
         [Test]
+        public void Result_EmitsSyntheticArcDuplicate_ForOverlappingChapters()
+        {
+            var table = @"{
+  ""schemaVersion"": 1, ""tableVersion"": 2, ""generatedAt"": ""2026-11-16T07:08:14Z"",
+  ""source"": { ""ladyisatisRepo"": ""ladyisatis/one-pace-metadata"", ""ref"": ""v2"", ""commit"": ""x"", ""statusVersion"": 0, ""statusLastUpdate"": ""2026-11-15T00:51:14+00:00"" },
+  ""canonicalUrl"": ""https://piracyhub.win/onepace/onepace-arcs.v1.json"", ""latestUrl"": ""https://piracyhub.win/onepace/latest.json"",
+  ""reservedSeriesId"": ""9000000"", ""seriesTitle"": ""One Pace"",
+  ""arcs"": [
+    { ""part"": 35, ""librarySeason"": 35, ""title"": ""Wano"", ""originaltitle"": ""Wano"", ""shortcode"": """", ""mkvcode"": """",
+      ""aliases"": [""Wano""], ""mangaChapters"": ""909-1057"", ""animeEpisodes"": null, ""seasonFolderPattern"": """", ""synthetic"": false,
+      ""episodes"": [
+        { ""arcEpisode"": 56, ""librarySeason"": 35, ""part"": 35, ""mangaChapters"": ""1001-1002"", ""animeEpisodes"": null, ""standardCrc32"": ""E58B9A11"", ""extendedCrc32"": null, ""hashes"": { ""crc32"": ""E58B9A11"" }, ""extended"": false, ""released"": null, ""duration"": null, ""outdated"": false, ""invariantTitle"": ""Wano 56"", ""sourceTitle"": ""[One Pace][1001-1002] Wano 56 [1080p][E58B9A11].mkv"" }
+      ] },
+    { ""part"": null, ""librarySeason"": 36, ""title"": ""Onigashima"", ""originaltitle"": ""Onigashima"", ""shortcode"": """", ""mkvcode"": """",
+      ""aliases"": [""Onigashima""], ""mangaChapters"": ""977-1057"", ""animeEpisodes"": null, ""seasonFolderPattern"": """", ""synthetic"": true,
+      ""episodes"": [
+        { ""arcEpisode"": 21, ""librarySeason"": 36, ""part"": null, ""mangaChapters"": ""1001-1002"", ""animeEpisodes"": null, ""standardCrc32"": null, ""extendedCrc32"": null, ""hashes"": {}, ""extended"": false, ""released"": null, ""duration"": null, ""outdated"": false, ""invariantTitle"": null, ""sourceTitle"": ""[One Pace][1001-1002] Onigashima 21 - Emperors vs. The New Generation.mp4"" }
+      ] }
+  ]
+}";
+            var rss = @"<?xml version=""1.0"" encoding=""UTF-8""?><rss version=""2.0"" xmlns:torrent=""http://xmlns.ezrss.it/0.1/""><channel>
+  <item><guid isPermaLink=""false"">urn:btih:4DD76792A4F94F06751A88F93CEFC17515B3B3ED</guid>
+  <title>[One Pace][1001-1002] Wano 56 [1080p][E58B9A11].mkv</title>
+  <enclosure type=""application/x-bittorrent"" url=""https://onepace.net/torrents/4dd76792a4f94f06751a88f93cefc17515b3b3ed.torrent"" length=""53786""/>
+  <torrent:infoHash>4DD76792A4F94F06751A88F93CEFC17515B3B3ED</torrent:infoHash>
+  <torrent:magnetURI>magnet:?xt=urn:btih:4DD76792A4F94F06751A88F93CEFC17515B3B3ED</torrent:magnetURI></item>
+</channel></rss>";
+
+            var releases = OnePaceReleaseBuilder.Build(rss, table);
+
+            releases.Should().HaveCount(2);
+            releases.Should().Contain(r => r.Title.Contains("S35E56"));
+            releases.Should().Contain(r => r.Title.Contains("S36E21"));
+            releases.Select(r => r.Guid).Should().OnlyHaveUniqueItems();
+        }
+
+        [Test]
         public void Indexer_DeclaresCapabilities()
         {
             Subject.Capabilities.Should().NotBeNull();

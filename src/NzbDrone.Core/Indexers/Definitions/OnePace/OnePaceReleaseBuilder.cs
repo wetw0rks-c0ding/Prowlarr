@@ -78,6 +78,38 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
                     };
 
                     releases.Add(release);
+
+                    // Synthetic arcs (e.g. Onigashima S36) re-cover chapters already covered by a
+                    // non-synthetic arc (Wano S35) with no CRCs of their own, so an RSS release
+                    // titled for the non-synthetic arc resolves there and Sonarr searches for the
+                    // synthetic season find nothing. Emit a second entry for the synthetic
+                    // mapping (same torrent, distinct guid) so both seasons are searchable.
+                    var synthetic = table.ResolveSyntheticByChapters(item.Chapters);
+                    if (synthetic != null &&
+                        (synthetic.LibrarySeason != resolved.LibrarySeason || synthetic.ArcEpisode != resolved.ArcEpisode))
+                    {
+                        var syntheticToken = $"S{synthetic.LibrarySeason:00}E{synthetic.ArcEpisode:00}";
+                        var syntheticTitle = item.Title ?? string.Empty;
+                        if (syntheticTitle.IndexOf(syntheticToken, StringComparison.OrdinalIgnoreCase) < 0)
+                        {
+                            syntheticTitle = $"{syntheticTitle} {syntheticToken}".Trim();
+                        }
+
+                        releases.Add(new TorrentInfo
+                        {
+                            Guid = $"{release.Guid}#{syntheticToken}",
+                            InfoUrl = release.InfoUrl,
+                            Title = syntheticTitle,
+                            Size = release.Size,
+                            DownloadUrl = release.DownloadUrl,
+                            MagnetUrl = release.MagnetUrl,
+                            InfoHash = release.InfoHash,
+                            PublishDate = release.PublishDate,
+                            TvdbId = release.TvdbId,
+                            Categories = release.Categories,
+                            UploadVolumeFactor = release.UploadVolumeFactor
+                        });
+                    }
                 }
                 catch (Exception ex)
                 {

@@ -51,6 +51,36 @@ namespace NzbDrone.Core.Indexers.Definitions.OnePace
             return Resolve(chapters, crc32, arcEpisode, arcTitle, null);
         }
 
+        public OnePaceResolvedEpisode ResolveSyntheticByChapters(string chapters)
+        {
+            var normChapters = NormalizeChapters(chapters);
+            if (string.IsNullOrEmpty(normChapters))
+            {
+                return null;
+            }
+
+            var candidates = _episodes.Where(e => e.Arc.Synthetic && e.ChaptersMatch(normChapters)).ToList();
+            if (candidates.Count == 0)
+            {
+                return null;
+            }
+
+            var match = candidates.FirstOrDefault(c => !c.Episode.Extended) ?? candidates[0];
+
+            return new OnePaceResolvedEpisode
+            {
+                LibrarySeason = match.Episode.LibrarySeason != 0 ? match.Episode.LibrarySeason : match.Arc.LibrarySeason,
+                Part = match.Episode.Part ?? match.Arc.Part,
+                ArcEpisode = match.Episode.ArcEpisode,
+                Title = match.Arc.Title,
+                ArcTitle = match.Arc.Title,
+                Extended = match.Episode.Extended,
+                Outdated = match.Episode.Outdated,
+                MangaChapters = match.Episode.MangaChapters,
+                Crc32 = match.SelectPreferredCrc(null)
+            };
+        }
+
         public OnePaceResolvedEpisode Resolve(string chapters, string crc32, int? arcEpisode, string arcTitle, Logger logger)
         {
             var normCrc = NormalizeCrc(crc32);
